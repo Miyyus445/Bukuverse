@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsInt, Min, Max } from 'class-validator';
+import { IsString, IsOptional, IsInt, Min, Max, IsIn } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -14,6 +14,7 @@ export class SearchBooksDto {
   @ApiPropertyOptional({ description: 'Filter bahasa (kode ISO 639-1)', example: 'id' })
   @IsOptional()
   @IsString()
+  @IsIn(['id', 'en'], { message: 'Bahasa harus id atau en' })
   @Transform(({ value }: { value: string }) => value?.toLowerCase())
   lang?: string;
 

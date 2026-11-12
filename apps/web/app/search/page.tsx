@@ -6,12 +6,9 @@ import { BookCard } from '@/components/BookCard';
 import { searchBooks, SearchBooksResponse } from '@/lib/api';
 
 const LANGUAGES = [
-  { code: '', label: 'Semua Bahasa' },
+  { code: '', label: 'Semua' },
   { code: 'id', label: 'Indonesia' },
-  { code: 'en', label: 'Inggris' },
-  { code: 'jv', label: 'Jawa' },
-  { code: 'su', label: 'Sunda' },
-  { code: 'ms', label: 'Melayu' },
+  { code: 'en', label: 'English' },
 ];
 
 function SearchPageContent() {
