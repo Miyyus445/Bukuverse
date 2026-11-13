@@ -1,15 +1,17 @@
-'use client';
+"use client";
 
-import { useState, useEffect, Suspense } from 'react';
-import { useParams } from 'next/navigation';
-import Link from 'next/link';
-import { getBookById, getValidCover } from '@/lib/api';
-import { Book } from '@/lib/api';
+import { useState, useEffect, Suspense } from "react";
+import { useParams } from "next/navigation";
+import Link from "next/link";
+import { getBookById, getValidCover } from "@/lib/api";
+import { Book } from "@/lib/api";
+import { BookCover } from "@/components/BookCover";
+import { Badge } from "@/components/Badge";
+import { Button } from "@/components/Button";
+import { StatusMessage } from "@/components/StatusMessage";
 
-/**
- * Book Detail Page: Cover, judul, penulis, deskripsi, tombol "Baca di Google Books"
- * URL: /books/[id]
- */
+const SEARCH_HISTORY_KEY = "bukuverse-last-search-url";
+
 function BookDetailPageContent() {
   const params = useParams();
   const id = params.id as string;
@@ -17,6 +19,16 @@ function BookDetailPageContent() {
   const [book, setBook] = useState<Book | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showFullDescription, setShowFullDescription] = useState(false);
+  const [hasSearchHistory, setHasSearchHistory] = useState(false);
+
+  // Cek sessionStorage untuk riwayat pencarian
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const lastSearchUrl = sessionStorage.getItem(SEARCH_HISTORY_KEY);
+      setHasSearchHistory(!!lastSearchUrl);
+    }
+  }, []);
 
   useEffect(() => {
     async function fetchBook() {
@@ -26,10 +38,10 @@ function BookDetailPageContent() {
         const data = await getBookById(id);
         setBook(data);
       } catch (err) {
-        if (err instanceof Error && err.message.includes('404')) {
-          setError('Buku tidak ditemukan');
+        if (err instanceof Error && err.message.includes("404")) {
+          setError("not-found");
         } else {
-          setError('Gagal memuat detail buku. Silakan coba lagi.');
+          setError("error");
         }
         console.error(err);
       } finally {
@@ -44,39 +56,33 @@ function BookDetailPageContent() {
 
   if (loading) {
     return (
-      <main className="flex-1 min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
+      <main className="flex-1 min-h-screen bg-bg flex items-center justify-center">
         <div className="max-w-3xl mx-auto px-4 text-center">
           <div className="animate-pulse space-y-4">
-            <div className="aspect-[2/3] max-w-xs mx-auto bg-gray-200 dark:bg-gray-700 rounded" />
-            <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded w-1/2 mx-auto" />
-            <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-3/4 mx-auto" />
-            <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-1/2 mx-auto" />
-            <div className="h-32 bg-gray-200 dark:bg-gray-700 rounded" />
+            <div className="aspect-[2/3] max-w-xs mx-auto bg-border rounded-lg" />
+            <div className="h-6 bg-border rounded w-1/2 mx-auto" />
+            <div className="h-4 bg-border rounded w-3/4 mx-auto" />
+            <div className="h-4 bg-border rounded w-1/2 mx-auto" />
+            <div className="h-32 bg-border rounded" />
           </div>
         </div>
       </main>
     );
   }
 
-  if (error) {
+  if (error === "not-found") {
+    // Next.js akan otomatis render not-found.tsx, tapi fallback di sini juga
     return (
-      <main className="flex-1 min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
-        <div className="max-w-md mx-auto px-4 text-center">
-          <div className="text-red-600 dark:text-red-400 mb-4">
-            <svg className="w-16 h-16 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">
-              {error}
-            </h2>
-            <Link
-              href="/"
-              className="text-blue-600 dark:text-blue-400 hover:underline"
-            >
-              ← Kembali ke Beranda
-            </Link>
-          </div>
-        </div>
+      <main className="flex-1 min-h-screen bg-bg flex items-center justify-center">
+        <StatusMessage type="not-found" />
+      </main>
+    );
+  }
+
+  if (error === "error") {
+    return (
+      <main className="flex-1 min-h-screen bg-bg flex items-center justify-center">
+        <StatusMessage type="global-error" onRetry={() => window.location.reload()} />
       </main>
     );
   }
@@ -85,87 +91,169 @@ function BookDetailPageContent() {
     return null;
   }
 
-  const coverUrl = getValidCover(book.thumbnail);
-  const authors = book.authors.join(', ') || 'Penulis tidak diketahui';
-  const publisher = book.publisher || 'Penerbit tidak diketahui';
-  const year = book.publishedYear ? ` (${book.publishedYear})` : '';
-  const language = book.language ? ` | Bahasa: ${book.language.toUpperCase()}` : '';
-  const description = book.description || 'Tidak ada deskripsi tersedia untuk buku ini.';
+  // Simpan URL pencarian saat user datang dari halaman search
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const referrer = document.referrer;
+      // Cek apakah referrer dari halaman search kita sendiri
+      if (referrer.includes("/search?")) {
+        sessionStorage.setItem(SEARCH_HISTORY_KEY, referrer);
+        setHasSearchHistory(true);
+      }
+    }
+  }, []);
+
+  const authors = book.authors?.join(", ") || "Tidak tersedia";
+  const authorArray = book.authors || [];
+  const publisher = book.publisher || "Tidak tersedia";
+  const year = book.publishedYear ? String(book.publishedYear) : "Tidak tersedia";
+  const language = book.language || "Tidak tersedia";
+  const description = book.description || "Tidak tersedia";
   const previewLink = book.previewLink;
 
+  const getSearchUrl = () => {
+    if (typeof window !== "undefined") {
+      return sessionStorage.getItem(SEARCH_HISTORY_KEY) || "/";
+    }
+    return "/";
+  };
+
   return (
-    <main className="flex-1 min-h-screen bg-gray-50 dark:bg-gray-900 py-8 px-4">
-      <div className="max-w-3xl mx-auto">
+    <main className="flex-1 min-h-screen bg-bg py-8 px-4">
+      <div className="max-w-5xl mx-auto">
         {/* Breadcrumb */}
-        <nav className="mb-6 text-sm text-gray-500 dark:text-gray-400" aria-label="Breadcrumb">
-          <ol className="flex items-center gap-2">
-            <li><Link href="/" className="hover:underline">Beranda</Link></li>
-            <li className="text-gray-300 dark:text-gray-600">/</li>
-            <li className="text-gray-900 dark:text-white truncate max-w-xs">{book.title}</li>
+        <nav className="mb-6 text-sm" aria-label="Breadcrumb">
+          <ol className="flex items-center gap-2 text-text-secondary">
+            <li>
+              <Link href="/" className="hover:text-text transition-colors font-medium">
+                Beranda
+              </Link>
+            </li>
+            <li aria-hidden="true">/</li>
+            {hasSearchHistory && (
+              <>
+                <li>
+                  <Link
+                    href={getSearchUrl()}
+                    className="hover:text-text transition-colors font-medium"
+                  >
+                    Hasil pencarian
+                  </Link>
+                </li>
+                <li aria-hidden="true">/</li>
+              </>
+            )}
+            <li className="text-text truncate max-w-xs font-serif" aria-current="page">
+              {book.title}
+            </li>
           </ol>
         </nav>
 
-        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
-          {/* Cover + Info */}
-          <div className="flex flex-col md:flex-row">
-            {/* Cover */}
-            <div className="md:w-64 flex-shrink-0 bg-gray-100 dark:bg-gray-700 relative">
-              <img
-                src={coverUrl}
-                alt={`Cover ${book.title}`}
-                className="w-full h-full object-cover min-h-[384px]"
-                onError={(e) => {
-                  e.currentTarget.src = 'https://via.placeholder.com/128x192/cccccc/666666?text=No+Cover';
-                }}
-              />
+        {/* Kembali ke hasil pencarian (hanya jika ada riwayat) */}
+        {hasSearchHistory && (
+          <div className="mb-6">
+            <Link
+              href={getSearchUrl()}
+              className="inline-flex items-center gap-2 text-sm text-accent hover:text-primary transition-colors font-medium"
+            >
+              ← Kembali ke hasil pencarian
+            </Link>
+          </div>
+        )}
+
+        {/* Layout responsif */}
+        <div className="flex flex-col lg:flex-row gap-8">
+          {/* Cover + Button (kiri di desktop, atas di mobile) */}
+          <div className="lg:w-2/5 flex-shrink-0 flex flex-col items-center lg:items-start">
+            <BookCover
+              thumbnail={book.thumbnail}
+              title={book.title}
+              authors={book.authors}
+              publishedYear={book.publishedYear}
+              size="large"
+            />
+
+            {previewLink && (
+              <a
+                href={previewLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-6 w-full lg:w-auto"
+              >
+                <Button variant="primary" fullWidth className="lg:w-auto">
+                  Baca di Google Books
+                </Button>
+              </a>
+            )}
+          </div>
+
+          {/* Info + Sinopsis (kanan di desktop, bawah di mobile) */}
+          <div className="lg:w-3/5 flex flex-col flex-1">
+            <h1 className="font-serif text-2xl lg:text-3xl font-bold text-text mb-2">
+              {book.title}
+            </h1>
+
+            {/* Penulis - chips jika banyak */}
+            <div className="mb-4 flex flex-wrap gap-1.5">
+              {authorArray.length > 0 ? (
+                authorArray.map((author, idx) => (
+                  <span
+                    key={idx}
+                    className="px-2 py-0.5 text-sm text-text-secondary bg-surface border border-border rounded-full"
+                  >
+                    {author}
+                  </span>
+                ))
+              ) : (
+                <span className="text-text-secondary">Tidak tersedia</span>
+              )}
             </div>
 
-            {/* Details */}
-            <div className="p-6 md:p-8 flex-1 flex flex-col">
-              <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-2">
-                {book.title}
-              </h1>
+            {/* Info Card */}
+            <div className="bg-surface border border-border rounded-lg p-4 mb-6">
+              <dl className="space-y-3 text-sm">
+                <div className="flex justify-between">
+                  <dt className="text-text-secondary">Penerbit</dt>
+                  <dd className="text-text font-medium text-right">{publisher}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-text-secondary">Tahun terbit</dt>
+                  <dd className="text-text font-medium text-right">{year}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-text-secondary">Bahasa</dt>
+                  <dd className="text-text font-medium text-right flex items-center gap-2">
+                    {language !== "Tidak tersedia" && (
+                      <Badge lang={language as "id" | "en"} variant="detail" />
+                    )}
+                    <span>{language}</span>
+                  </dd>
+                </div>
+              </dl>
+            </div>
 
-              <p className="text-gray-600 dark:text-gray-400 mb-1">
-                <span className="font-medium">Penulis:</span> {authors}
-              </p>
-              <p className="text-gray-600 dark:text-gray-400 mb-1">
-                <span className="font-medium">Penerbit:</span> {publisher}{year}
-              </p>
-              {language && (
-                <p className="text-gray-600 dark:text-gray-400 mb-4">
-                  {language}
-                </p>
-              )}
-
-              {/* Description */}
-              <div className="flex-1 mb-6">
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-                  Sinopsis
-                </h2>
-                <p className="text-gray-700 dark:text-gray-300 whitespace-pre-line leading-relaxed">
+            {/* Sinopsis dengan fitur lipat */}
+            <div className="flex-1">
+              <h2 className="font-serif text-lg font-semibold text-text mb-3">
+                Sinopsis
+              </h2>
+              <div className="prose prose-invert max-w-none">
+                <p
+                  className={`text-text-secondary leading-relaxed whitespace-pre-line ${
+                    !showFullDescription ? "line-clamp-6" : ""
+                  }`}
+                >
                   {description}
                 </p>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
-                {previewLink && (
-                  <a
-                    href={previewLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 px-4 py-3 bg-blue-600 text-white font-medium rounded-lg text-center hover:bg-blue-700 transition-colors"
+                {description.split("\n").length > 6 || description.length > 400 ? (
+                  <Button
+                    variant="secondary"
+                    className="mt-3"
+                    onClick={() => setShowFullDescription(!showFullDescription)}
                   >
-                    Baca di Google Books
-                  </a>
-                )}
-                <Link
-                  href="/"
-                  className="flex-1 px-4 py-3 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 font-medium rounded-lg text-center hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                >
-                  Kembali ke Beranda
-                </Link>
+                    {showFullDescription ? "Tutup" : "Baca selengkapnya"}
+                  </Button>
+                ) : null}
               </div>
             </div>
           </div>
@@ -177,14 +265,14 @@ function BookDetailPageContent() {
 
 function BookDetailSkeleton() {
   return (
-    <main className="flex-1 min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
+    <main className="flex-1 min-h-screen bg-bg flex items-center justify-center">
       <div className="max-w-3xl mx-auto px-4 text-center">
         <div className="animate-pulse space-y-4">
-          <div className="aspect-[2/3] max-w-xs mx-auto bg-gray-200 dark:bg-gray-700 rounded" />
-          <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded w-1/2 mx-auto" />
-          <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-3/4 mx-auto" />
-          <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-1/2 mx-auto" />
-          <div className="h-32 bg-gray-200 dark:bg-gray-700 rounded" />
+          <div className="aspect-[2/3] max-w-xs mx-auto bg-border rounded-lg" />
+          <div className="h-6 bg-border rounded w-1/2 mx-auto" />
+          <div className="h-4 bg-border rounded w-3/4 mx-auto" />
+          <div className="h-4 bg-border rounded w-1/2 mx-auto" />
+          <div className="h-32 bg-border rounded" />
         </div>
       </div>
     </main>
