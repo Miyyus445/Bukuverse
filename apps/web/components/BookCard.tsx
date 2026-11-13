@@ -1,51 +1,60 @@
-'use client';
+"use client";
 
-import { Book } from '@/lib/api';
-import Link from 'next/link';
+import { Book } from "@/lib/api";
+import Link from "next/link";
+import { BookCover } from "./BookCover";
+import { Badge } from "./Badge";
 
 interface BookCardProps {
   book: Book;
 }
 
-/**
- * Komponen Card untuk menampilkan buku
- * Mobile-first: 1 kolom HP, 2 tablet, 3-4 desktop
- */
 export function BookCard({ book }: BookCardProps) {
-  const coverUrl = book.thumbnail || 'https://via.placeholder.com/128x192/cccccc/666666?text=No+Cover';
-  const authors = book.authors.join(', ') || 'Penulis tidak diketahui';
-  const publisher = book.publisher ? ` | ${book.publisher}` : '';
-  const year = book.publishedYear ? ` | ${book.publishedYear}` : '';
+  const authors = book.authors?.join(", ") || "Penulis tidak diketahui";
+  const publisher = book.publisher || null;
+  const year = book.publishedYear || null;
 
   return (
     <Link
       href={`/books/${book.id}`}
-      className="group block bg-white dark:bg-gray-800 rounded-lg shadow-sm hover:shadow-md transition-shadow duration-200 overflow-hidden border border-gray-200 dark:border-gray-700"
+      className="group block bg-surface border border-border rounded-lg shadow-sm hover:shadow-md transition-shadow duration-200 overflow-hidden"
     >
-      {/* Cover Image */}
-      <div className="aspect-[2/3] bg-gray-100 dark:bg-gray-700 relative overflow-hidden">
-        <img
-          src={coverUrl}
-          alt={`Cover ${book.title}`}
-          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-          loading="lazy"
-          onError={(e) => {
-            e.currentTarget.src = 'https://via.placeholder.com/128x192/cccccc/666666?text=No+Cover';
-          }}
-        />
-      </div>
+      <div className="flex flex-col sm:flex-row">
+        {/* Cover - kiri di mobile, atas di desktop */}
+        <div className="relative w-full sm:w-20 sm:flex-shrink-0">
+          <BookCover
+            thumbnail={book.thumbnail}
+            title={book.title}
+            authors={book.authors}
+            publishedYear={book.publishedYear}
+            size="small"
+          />
+        </div>
 
-      {/* Book Info */}
-      <div className="p-3">
-        <h3 className="font-semibold text-gray-900 dark:text-white text-sm line-clamp-2 mb-1 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-          {book.title}
-        </h3>
-        <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-1">
-          {authors}
-        </p>
-        <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-          {publisher}{year}
-        </p>
+        {/* Info - kanan di mobile, bawah di desktop */}
+        <div className="flex flex-col justify-between p-3 sm:p-4 min-h-[120px] sm:min-h-0">
+          {/* Title & Author */}
+          <div>
+            <h3 className="font-serif text-sm sm:text-base font-semibold text-text line-clamp-2 mb-1 group-hover:text-primary transition-colors">
+              {book.title}
+            </h3>
+            <p className="text-xs text-text-secondary line-clamp-1 mb-2">{authors}</p>
+
+            {/* Publisher & Year */}
+            {(publisher || year) && (
+              <p className="text-xs text-text-muted">
+                {publisher && year ? `${publisher} &bull; ${year}` : publisher || year}
+              </p>
+            )}
+          </div>
+
+          {/* Language Badge */}
+          {book.language && (
+            <div className="mt-2 flex items-center">
+              <Badge lang={book.language as "id" | "en"} variant="card" />
+            </div>
+          )}
+        </div>
       </div>
     </Link>
   );
