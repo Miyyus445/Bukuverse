@@ -2,8 +2,8 @@
 
 import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
-import { getCuratedBooks } from "@/lib/api";
-import { Book } from "@/lib/api";
+import { getCuratedBooks, ApiError } from "@/lib/api";
+import type { Book } from "@/lib/api";
 import { BookCard } from "@/components/BookCard";
 import { SearchBar } from "@/components/SearchBar";
 import { Skeleton } from "@/components/Skeleton";
@@ -30,7 +30,11 @@ function HomeContent() {
       // Batasi maksimal 8 buku
       setCuratedBooks(books.slice(0, 8));
     } catch (err) {
-      setError("Gagal memuat Karya Indonesia Ternama");
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError("Gagal memuat Karya Indonesia Ternama");
+      }
       console.error(err);
     } finally {
       setLoading(false);

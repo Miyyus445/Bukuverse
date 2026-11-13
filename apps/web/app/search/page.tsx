@@ -2,7 +2,8 @@
 
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { searchBooks, SearchBooksResponse } from "@/lib/api";
+import { searchBooks, SearchBooksResponse, ApiError } from "@/lib/api";
+import type { Book } from "@/lib/api";
 import { BookCard } from "@/components/BookCard";
 import { SearchBar } from "@/components/SearchBar";
 import { FilterBahasa } from "@/components/FilterBahasa";
@@ -43,8 +44,8 @@ function SearchPageContent() {
         setResults(data);
       } catch (err) {
         console.error(err);
-        // Cek apakah error 429 (rate limit / sibuk)
-        if (err instanceof Error && err.message.includes("429")) {
+        // Cek apakah error 429 (rate limit / sibuk) via ApiError
+        if (err instanceof ApiError && err.statusCode === 429) {
           setErrorType("busy");
           setError("Layanan sedang sibuk, coba beberapa saat lagi");
         } else {
@@ -128,7 +129,7 @@ function SearchPageContent() {
           {!loading && !errorType && results && results.items.length > 0 && (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-8">
-                {results.items.map((book) => (
+                {results.items.map((book: Book) => (
                   <BookCard key={book.id} book={book} />
                 ))}
               </div>

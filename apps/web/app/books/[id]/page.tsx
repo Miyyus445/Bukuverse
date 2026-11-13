@@ -3,8 +3,8 @@
 import { useState, useEffect, Suspense } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { getBookById, getValidCover } from "@/lib/api";
-import { Book } from "@/lib/api";
+import { getBookById, ApiError } from "@/lib/api";
+import type { Book } from "@/lib/api";
 import { BookCover } from "@/components/BookCover";
 import { Badge } from "@/components/Badge";
 import { Button } from "@/components/Button";
@@ -38,7 +38,7 @@ function BookDetailPageContent() {
         const data = await getBookById(id);
         setBook(data);
       } catch (err) {
-        if (err instanceof Error && err.message.includes("404")) {
+        if (err instanceof ApiError && err.statusCode === 404) {
           setError("not-found");
         } else {
           setError("error");
@@ -196,7 +196,7 @@ function BookDetailPageContent() {
             {/* Penulis - chips jika banyak */}
             <div className="mb-4 flex flex-wrap gap-1.5">
               {authorArray.length > 0 ? (
-                authorArray.map((author, idx) => (
+                authorArray.map((author: string, idx: number) => (
                   <span
                     key={idx}
                     className="px-2 py-0.5 text-sm text-text-secondary bg-surface border border-border rounded-full"
