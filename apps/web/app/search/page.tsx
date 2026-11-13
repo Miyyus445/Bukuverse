@@ -91,18 +91,16 @@ function SearchPageContent() {
           />
 
           {/* Results Title & Count */}
-          {q && (
-            <div className="mt-6">
-              <h1 className="font-serif text-2xl font-bold text-text">
-                Hasil untuk &ldquo;{q}&rdquo;
-              </h1>
-              {results && results.totalItems > 0 && (
-                <p className="mt-2 text-sm text-text-secondary">
-                  Ditemukan {results.totalItems} buku
-                </p>
-              )}
-            </div>
-          )}
+          <div className="mt-6">
+            <h1 className="font-serif text-2xl font-bold text-text">
+              {q ? `Hasil untuk &ldquo;${q}&rdquo;` : "Pencarian Buku"}
+            </h1>
+            {q && results && results.totalItems > 0 && (
+              <p className="mt-2 text-sm text-text-secondary">
+                Ditemukan {results.totalItems} buku
+              </p>
+            )}
+          </div>
         </div>
       </section>
 
