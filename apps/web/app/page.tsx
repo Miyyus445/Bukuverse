@@ -1,117 +1,115 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { BookCard } from '@/components/BookCard';
-import { getCuratedBooks } from '@/lib/api';
-import { Book } from '@/lib/api';
+import { useState, useEffect, Suspense } from "react";
+import Link from "next/link";
+import { getCuratedBooks } from "@/lib/api";
+import { Book } from "@/lib/api";
+import { BookCard } from "@/components/BookCard";
+import { SearchBar } from "@/components/SearchBar";
+import { Skeleton } from "@/components/Skeleton";
+import { StatusMessage } from "@/components/StatusMessage";
+import { Button } from "@/components/Button";
 
-/**
- * Home Page: Hero + Search Bar + Karya Indonesia Ternama
- */
-export default function Home() {
-  const router = useRouter();
+const POPULAR_AUTHORS = [
+  { name: "Pramoedya", query: "Pramoedya" },
+  { name: "Andrea Hirata", query: "Andrea Hirata" },
+  { name: "Tere Liye", query: "Tere Liye" },
+];
+
+function HomeContent() {
   const [curatedBooks, setCuratedBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState("");
 
-  // Fetch curated books on mount
-  useEffect(() => {
-    async function fetchCurated() {
-      try {
-        setLoading(true);
-        const books = await getCuratedBooks();
-        setCuratedBooks(books);
-      } catch (err) {
-        setError('Gagal memuat Karya Indonesia Ternama');
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchCurated();
-  }, []);
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      router.push(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
+  const fetchCurated = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const books = await getCuratedBooks();
+      // Batasi maksimal 8 buku
+      setCuratedBooks(books.slice(0, 8));
+    } catch (err) {
+      setError("Gagal memuat Karya Indonesia Ternama");
+      console.error(err);
+    } finally {
+      setLoading(false);
     }
   };
 
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (searchQuery.trim()) {
+      window.location.href = `/search?q=${encodeURIComponent(searchQuery.trim())}`;
+    }
+  };
+
+  useEffect(() => {
+    fetchCurated();
+  }, []);
+
   return (
-    <main className="flex-1 min-h-screen bg-gray-50 dark:bg-gray-900">
-      {/* Hero + Search Bar */}
-      <section className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 py-8 px-4">
+    <main className="flex-1 min-h-screen bg-bg">
+      {/* Hero Section */}
+      <section className="bg-surface border-b border-border py-10 sm:py-16 px-4">
         <div className="max-w-5xl mx-auto">
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white text-center mb-2">
-            Bukuverse 📚
+          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-text text-center mb-3">
+            Bukuverse
           </h1>
-          <p className="text-gray-600 dark:text-gray-400 text-center mb-6 max-w-2xl mx-auto">
-            Katalog buku dari Google Books API — fokus kurasi karya penulis Indonesia
+          <p className="text-text-secondary text-center mb-8 max-w-2xl mx-auto leading-relaxed">
+            Eksplorasi mahakarya sastra dan khazanah literatur Indonesia pilihan dengan kurasi
+            mendalam.
           </p>
 
-          {/* Search Form */}
-          <form onSubmit={handleSearch} className="max-w-xl mx-auto">
-            <div className="flex gap-2">
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari judul, penulis, atau ISBN..."
-                className="flex-1 px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                autoComplete="off"
-              />
-              <button
-                type="submit"
-                className="px-6 py-3 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors whitespace-nowrap"
+          {/* Search Bar */}
+          <div className="max-w-xl mx-auto mb-8">
+            <SearchBar
+              id="cari"
+              value={searchQuery}
+              onChange={setSearchQuery}
+              onSubmit={handleSearchSubmit}
+            />
+          </div>
+
+          {/* Popular Chips */}
+          <div className="flex flex-wrap items-center justify-center gap-2 text-center">
+            <span className="text-sm text-text-secondary whitespace-nowrap">Populer:</span>
+            {POPULAR_AUTHORS.map(({ name, query }) => (
+              <Link
+                key={query}
+                href={`/search?q=${encodeURIComponent(query)}`}
+                className="inline-flex items-center px-3 py-1.5 text-sm font-medium text-text-secondary bg-surface border border-border rounded-full hover:bg-border hover:text-text transition-colors"
               >
-                Cari
-              </button>
-            </div>
-          </form>
+                {name}
+              </Link>
+            ))}
+          </div>
         </div>
       </section>
 
       {/* Karya Indonesia Ternama */}
-      <section className="py-8 px-4">
+      <section className="py-10 px-4" aria-labelledby="curated-heading">
         <div className="max-w-5xl mx-auto">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">
-            Karya Indonesia Ternama
-          </h2>
+          <header className="mb-8">
+            <h2
+              id="curated-heading"
+              className="font-serif text-2xl sm:text-3xl font-bold text-text mb-2"
+            >
+              Karya Indonesia Ternama
+            </h2>
+            <p className="text-text-secondary max-w-2xl">
+              Koleksi kanonik yang membentuk pilar kesusastraan nusantara lintas masa.
+            </p>
+          </header>
 
-          {loading && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {[1, 2, 3, 4, 5, 6].map((i) => (
-                <div key={i} className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 animate-pulse">
-                  <div className="aspect-[2/3] bg-gray-200 dark:bg-gray-700" />
-                  <div className="p-3 space-y-2">
-                    <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-3/4" />
-                    <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-1/2" />
-                    <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-1/3" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          {loading && <Skeleton count={8} />}
 
           {error && !loading && (
-            <div className="text-center py-8 text-red-600 dark:text-red-400">
-              <p>{error}</p>
-              <button
-                onClick={() => window.location.reload()}
-                className="mt-2 text-sm text-blue-600 dark:text-blue-400 hover:underline"
-              >
-                Coba lagi
-              </button>
-            </div>
-          )}
-
-          {!loading && !error && curatedBooks.length === 0 && (
-            <div className="text-center py-8 text-gray-500 dark:text-gray-400">
-              Tidak ada buku kurasi tersedia saat ini.
-            </div>
+            <StatusMessage
+              type="error"
+              onRetry={fetchCurated}
+              query="Karya Indonesia Ternama"
+            />
           )}
 
           {!loading && !error && curatedBooks.length > 0 && (
@@ -121,8 +119,18 @@ export default function Home() {
               ))}
             </div>
           )}
+
+          {/* Kosong: sembunyikan section (tidak render apa-apa) */}
         </div>
       </section>
     </main>
+  );
+}
+
+export default function Home() {
+  return (
+    <Suspense fallback={<Skeleton count={8} />}>
+      <HomeContent />
+    </Suspense>
   );
 }
