@@ -78,3 +78,10 @@ Next: <saran task berikutnya>
 - Desain/UI dari Gemini/Stitch: ikuti, jangan diubah gaya besar tanpa izin
 - Hasil kode dari DeepSeek: periksa dulu sebelum di-merge, sesuaikan dengan konvensi di atas
 - Bug yang buntu: catat gejala + langkah reproduksi di `BLUEPRINT.md` supaya bisa dibawa ke AI lain
+
+## Laporan Bug Visual
+- Bug visual datang dari Laporan Bug (format di ALUR_LAPORAN_VISUAL.md), dibuat Gemini dari video.
+- Verifikasi di kode sebelum memperbaiki. Laporan adalah temuan, bukan aturan baru.
+- Urutan acuan: DESIGN_SPEC.md (visual) > BLUEPRINT.md (teknis) > PRD_FINAL.md (kebutuhan). Jika laporan bertentangan dengan spec, berhenti dan tanyakan pemilik proyek.
+- Perbaiki hanya bug yang disebut di laporan. Jangan menambah fitur atau mengubah token.
+- Setelah perbaikan, laporkan: ID bug, file diubah, cara memverifikasi di layar (lebar layar dan mode).
