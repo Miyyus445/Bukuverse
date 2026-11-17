@@ -85,7 +85,7 @@ Implementasi (pola Tailwind 4 / Next.js):
 
 **Cover buku** (satu komponen untuk semua tempat), rasio 2:3:
 - Ada gambar dari Google: `next/image`, border + bayangan lembut, `https` (ubah `http://`), jika gagal muat jatuh ke placeholder.
-- Tidak ada gambar: placeholder tipografi. Isi **hanya**: monogram inisial judul (maks 3 huruf), judul (Playfair, maks 4 baris), penulis (kecil), tahun (kecil). Warna latar dipilih deterministik dari hash judul di antara 6 warna gelap: `#1E2A44`, `#1F3A32`, `#3A1F28`, `#2A2A33`, `#2B2147`, `#3A2A1E`; teks putih. Dilarang label karangan (Klasik, Edisi, Koleksi, Tetralogi, dsb).
+- Tidak ada gambar: placeholder hanya berisi monogram inisial (maks 2 huruf: huruf pertama dari 2 kata pertama judul; jika satu kata, 2 huruf pertama), Playfair, putih, di tengah, ukuran proporsional terhadap lebar cover. Tanpa judul, penulis, tahun, atau label lain. Warna latar tetap dipilih deterministik dari 6 warna lewat hash judul.
 - `alt`: "Sampul {judul}".
 
 **Kartu buku**: permukaan `surface`, border, radius `lg`, hover bayangan `md`. Isi: cover, judul (maks 2 baris), penulis (1 baris), "{penerbit} • {tahun}" (kecil), badge bahasa (satu kali, di baris info). Variasi: HP (<640px) horizontal (cover kiri 80px, info kanan); ≥640px vertikal. Seluruh kartu adalah tautan ke `/books/[id]`.

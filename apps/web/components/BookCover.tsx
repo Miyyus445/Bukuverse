@@ -42,14 +42,16 @@ function hashString(str: string): number {
 }
 
 /**
- * Mengambil inisial dari judul (maks 3 huruf)
+ * Mengambil monogram dari judul:
+ * - Maks 2 huruf: huruf pertama dari 2 kata pertama
+ * - Jika satu kata: 2 huruf pertama
  */
 function getMonogram(title: string): string {
   const words = title.trim().split(/\s+/);
   if (words.length === 1) {
-    return words[0].slice(0, 3).toUpperCase();
+    return words[0].slice(0, 2).toUpperCase();
   }
-  return words.slice(0, 3).map((w) => w[0]).join("").toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
 }
 
 /**
@@ -62,9 +64,9 @@ function normalizeImageUrl(url: string): string {
 export function BookCover({
   thumbnail,
   title,
-  authors,
-  publishedYear,
-  id,
+  authors: _authors,
+  publishedYear: _publishedYear,
+  id: _id,
   size = "medium",
   className = "",
 }: BookCoverProps) {
@@ -76,12 +78,10 @@ export function BookCover({
   const bgColor = PLACEHOLDER_COLORS[colorIndex];
 
   const monogram = getMonogram(title);
-  const authorText = authors?.join(", ") || "Penulis tidak diketahui";
-  const yearText = publishedYear ? String(publishedYear) : "Tahun tidak tersedia";
 
   // Size classes
   const sizeStyles = {
-    small: "w-20 h-20 sm:w-20 sm:h-30 flex-shrink-0", // 80px wide for mobile horizontal card
+    small: "w-20 h-20 sm:w-20 sm:h-30 flex-shrink-0",
     medium: "w-full aspect-[2/3]",
     large: "w-full max-w-xs mx-auto aspect-[2/3]",
   };
@@ -102,28 +102,16 @@ export function BookCover({
       <div
         className={`${sizeStyles[size]} rounded-lg overflow-hidden relative ${className}`}
         style={{ backgroundColor: bgColor }}
+        role="img"
         aria-label={`Sampul ${title}`}
       >
-        <div className="absolute inset-0 flex flex-col items-center justify-center p-3 text-white">
-          {/* Monogram */}
-          <div
-            className="font-serif text-4xl sm:text-5xl font-bold mb-2 leading-tight"
+        <div className="absolute inset-0 flex items-center justify-center">
+          <span
+            className="font-serif text-4xl sm:text-5xl lg:text-6xl font-bold text-white leading-none"
             aria-hidden="true"
           >
             {monogram}
-          </div>
-          {/* Title */}
-          <h3 className="font-serif text-base sm:text-lg font-medium text-center mb-1 line-clamp-4 leading-snug px-2">
-            {title}
-          </h3>
-          {/* Author */}
-          <p className="text-xs sm:text-sm text-center text-white/80 line-clamp-1 px-2">
-            {authorText}
-          </p>
-          {/* Year */}
-          <p className="text-xs text-center text-white/60 px-2">
-            {yearText}
-          </p>
+          </span>
         </div>
       </div>
     );
@@ -134,6 +122,7 @@ export function BookCover({
   return (
     <div
       className={`${sizeStyles[size]} rounded-lg overflow-hidden relative ${className}`}
+      role="img"
       aria-label={`Sampul ${title}`}
     >
       <Image
