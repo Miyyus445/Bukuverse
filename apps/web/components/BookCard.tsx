@@ -19,22 +19,35 @@ export function BookCard({ book }: BookCardProps) {
       href={`/books/${book.id}`}
       className="group block bg-surface border border-border rounded-lg shadow-sm hover:shadow-md transition-shadow duration-200 overflow-hidden"
     >
-      <div className="flex flex-col sm:flex-row">
-        {/* Cover - kiri di mobile, atas di desktop */}
-        <div className="relative w-full sm:w-20 sm:flex-shrink-0">
+      {/* Mobile (<640px): Horizontal - cover kiri 80px, info kanan */}
+      {/* Desktop (≥640px): Vertikal - cover atas penuh, info bawah */}
+      <div className="flex flex-row sm:flex-col">
+        {/* Cover */}
+        <div className="relative w-20 sm:w-full sm:flex-shrink-0 min-h-[120px] sm:min-h-0">
+          {/* Mobile cover (80px fixed) */}
           <BookCover
             thumbnail={book.thumbnail}
             title={book.title}
             authors={book.authors}
             publishedYear={book.publishedYear}
             size="small"
+            className="sm:hidden h-full"
+          />
+          {/* Desktop cover (full width) */}
+          <BookCover
+            thumbnail={book.thumbnail}
+            title={book.title}
+            authors={book.authors}
+            publishedYear={book.publishedYear}
+            size="medium"
+            className="hidden sm:block"
           />
         </div>
 
         {/* Info - kanan di mobile, bawah di desktop */}
         <div className="flex flex-col justify-between p-3 sm:p-4 min-h-[120px] sm:min-h-0">
           {/* Title & Author */}
-          <div>
+          <div className="min-w-0">
             <h3 className="font-serif text-sm sm:text-base font-semibold text-text line-clamp-2 mb-1 group-hover:text-primary transition-colors">
               {book.title}
             </h3>

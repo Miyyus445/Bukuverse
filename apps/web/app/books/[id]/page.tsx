@@ -22,11 +22,22 @@ function BookDetailPageContent() {
   const [showFullDescription, setShowFullDescription] = useState(false);
   const [hasSearchHistory, setHasSearchHistory] = useState(false);
 
-  // Cek sessionStorage untuk riwayat pencarian
+  // Cek sessionStorage untuk riwayat pencarian (PALING ATAS - sebelum early return)
   useEffect(() => {
     if (typeof window !== "undefined") {
       const lastSearchUrl = sessionStorage.getItem(SEARCH_HISTORY_KEY);
       setHasSearchHistory(!!lastSearchUrl);
+    }
+  }, []);
+
+  // Simpan URL pencarian saat user datang dari halaman search (PALING ATAS)
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const referrer = document.referrer;
+      if (referrer.includes("/search?")) {
+        sessionStorage.setItem(SEARCH_HISTORY_KEY, referrer);
+        setHasSearchHistory(true);
+      }
     }
   }, []);
 
@@ -71,7 +82,6 @@ function BookDetailPageContent() {
   }
 
   if (error === "not-found") {
-    // Next.js akan otomatis render not-found.tsx, tapi fallback di sini juga
     return (
       <main className="flex-1 min-h-screen bg-bg flex items-center justify-center">
         <StatusMessage type="not-found" />
@@ -90,18 +100,6 @@ function BookDetailPageContent() {
   if (!book) {
     return null;
   }
-
-  // Simpan URL pencarian saat user datang dari halaman search
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const referrer = document.referrer;
-      // Cek apakah referrer dari halaman search kita sendiri
-      if (referrer.includes("/search?")) {
-        sessionStorage.setItem(SEARCH_HISTORY_KEY, referrer);
-        setHasSearchHistory(true);
-      }
-    }
-  }, []);
 
   const authors = book.authors?.join(", ") || "Tidak tersedia";
   const authorArray = book.authors || [];

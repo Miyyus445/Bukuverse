@@ -53,7 +53,7 @@ export function FilterBahasa({ currentLang, searchQuery }: FilterBahasaProps) {
               className={`inline-flex items-center justify-center px-3 py-2 text-sm font-medium rounded-md transition-colors min-h-[44px] min-w-[44px] ${
                 currentLang === code
                   ? "bg-primary text-white"
-                  : "text-text-secondary hover:text-text hover:bg-surface/50"
+                  : "bg-surface border border-border text-text-secondary hover:text-text hover:bg-surface/80"
               }`}
             >
               {label}

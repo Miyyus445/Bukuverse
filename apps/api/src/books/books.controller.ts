@@ -86,15 +86,14 @@ export class BooksController {
       orderBy: { order: 'asc' },
     });
 
-    // Untuk tiap penulis, ambil 1-2 buku teratas
-    const allBooks: Book[] = [];
-    for (const author of authors) {
-      const books = await this.googleBooks.searchByAuthor(author.name, 2);
-      allBooks.push(...books);
-    }
+    // Fetch buku untuk semua penulis secara PARALEL (Promise.all)
+    const allBooksNested = await Promise.all(
+      authors.map((author) => this.googleBooks.searchByAuthor(author.name, 2))
+    );
 
-    // Hapus duplikat berdasarkan ID buku (beberapa penulis bisa punya buku yg sama)
-    const uniqueBooks = Array.from(new Map(allBooks.map(b => [b.id, b])).values());
+    // Ratakan array dan hapus duplikat berdasarkan ID buku
+    const allBooks = allBooksNested.flat();
+    const uniqueBooks = Array.from(new Map(allBooks.map((b) => [b.id, b])).values());
 
     // Simpan ke cache (TTL 24 jam)
     await this.cache.set(cacheKey, uniqueBooks, 86400);

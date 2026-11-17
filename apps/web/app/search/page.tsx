@@ -93,7 +93,7 @@ function SearchPageContent() {
           {/* Results Title & Count */}
           <div className="mt-6">
             <h1 className="font-serif text-2xl font-bold text-text">
-              {q ? `Hasil untuk &ldquo;${q}&rdquo;` : "Pencarian Buku"}
+              {q ? `Hasil untuk "${q}"` : "Pencarian Buku"}
             </h1>
             {q && results && results.totalItems > 0 && (
               <p className="mt-2 text-sm text-text-secondary">

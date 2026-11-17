@@ -40,3 +40,9 @@
   --color-accent: var(--accent);
   --color-error: var(--error);
 }
+
+/* Sembunyikan tombol clear bawaan browser pada input[type="search"] */
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}

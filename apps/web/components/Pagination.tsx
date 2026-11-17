@@ -52,11 +52,11 @@ export function Pagination({
 
   return (
     <nav
-      className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-1"
+      className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-2"
       aria-label="Pagination"
     >
-      {/* Mobile: Prev | "Hal. n dari total" | Next */}
-      <div className="flex items-center justify-center gap-2 w-full sm:w-auto flex-1 sm:flex-none order-2 sm:order-1">
+      {/* Single row: Prev | Page Numbers | Next | (Mobile: "Hal. x dari y" below) */}
+      <div className="flex items-center justify-center gap-1.5 flex-wrap">
         <a
           href={buildUrl(currentPage - 1)}
           className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-3 py-2 text-sm font-medium rounded-lg border border-border bg-surface text-text transition-colors ${
@@ -71,9 +71,24 @@ export function Pagination({
           ← Sebelumnya
         </a>
 
-        <span className="hidden sm:inline-flex items-center px-3 py-2 text-sm text-text-secondary">
-          Hal. {currentPage} dari {totalPages}
-        </span>
+        {/* Page numbers */}
+        <div className="flex items-center gap-1">
+          {pageNumbers().map((pageNum) => (
+            <a
+              key={pageNum}
+              href={buildUrl(pageNum)}
+              className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
+                pageNum === currentPage
+                  ? "bg-primary text-white"
+                  : "bg-surface text-text hover:bg-surface/80 border border-border"
+              }`}
+              aria-label={`Halaman ${pageNum}`}
+              aria-current={pageNum === currentPage ? "page" : undefined}
+            >
+              {pageNum}
+            </a>
+          ))}
+        </div>
 
         <a
           href={buildUrl(currentPage + 1)}
@@ -90,27 +105,8 @@ export function Pagination({
         </a>
       </div>
 
-      {/* Desktop: Page numbers */}
-      <div className="flex items-center gap-1 w-full sm:w-auto order-1 sm:order-2 sm:flex-1 sm:justify-center">
-        {pageNumbers().map((pageNum, index) => (
-          <a
-            key={pageNum}
-            href={buildUrl(pageNum)}
-            className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
-              pageNum === currentPage
-                ? "bg-primary text-white"
-                : "bg-surface text-text hover:bg-surface/80 border border-border"
-            }`}
-            aria-label={`Halaman ${pageNum}`}
-            aria-current={pageNum === currentPage ? "page" : undefined}
-          >
-            {pageNum}
-          </a>
-        ))}
-      </div>
-
-      {/* Mobile page indicator */}
-      <div className="sm:hidden flex items-center justify-center w-full order-3 px-3 py-2 text-sm text-text-secondary">
+      {/* Mobile page indicator - show below on mobile */}
+      <div className="w-full sm:hidden flex items-center justify-center py-1 text-sm text-text-secondary">
         Hal. {currentPage} dari {totalPages}
       </div>
     </nav>
