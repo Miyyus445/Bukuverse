@@ -41,6 +41,48 @@ export class GoogleBooksService {
   }
 
   /**
+   * Normalisasi query q:
+   * - trim, rapikan spasi (collapse multiple spaces), max 100 chars
+   */
+  private normalizeQuery(q: string): string {
+    return q.trim().replace(/\s+/g, ' ').slice(0, 100);
+  }
+
+  /**
+   * Cek apakah string adalah ISBN (10 atau 13 digit angka)
+   */
+  private isISBN(q: string): boolean {
+    return /^\d{10}$/.test(q) || /^\d{13}$/.test(q);
+  }
+
+  /**
+   * Escape tanda kutip ganda untuk inauthor query
+   */
+  private escapeQuotes(q: string): string {
+    return q.replace(/"/g, '\\"');
+  }
+
+  /**
+   * Bangun query string untuk Google Books API
+   */
+  private buildQuery(q: string, by?: string): string {
+    const normalized = this.normalizeQuery(q);
+
+    // ISBN detection
+    if (this.isISBN(normalized)) {
+      return `isbn:${normalized}`;
+    }
+
+    // by=author mode
+    if (by === 'author') {
+      return `inauthor:"${this.escapeQuotes(normalized)}"`;
+    }
+
+    // Default: pencarian biasa
+    return normalized;
+  }
+
+  /**
    * Bangun URL dengan query params
    */
   private buildUrl(path: string, params: Record<string, string | number | undefined>): string {
@@ -94,27 +136,32 @@ export class GoogleBooksService {
   }
 
   /**
-   * Cari buku dengan query, pagination, dan filter bahasa
+   * Cari buku dengan query, pagination, filter bahasa, dan mode by
    */
   async searchBooks(
     q: string,
     page = 1,
     pageSize = 12,
     lang?: string,
+    by?: string,
   ): Promise<{ items: Book[]; totalItems: number }> {
     const startIndex = (page - 1) * pageSize;
-    const queryParts = [q];
-    if (lang) {
-      queryParts.push(`lang:${lang}`);
-    }
+    const query = this.buildQuery(q, by);
 
-    const url = this.buildUrl('', {
-      q: queryParts.join(' '),
+    const params: Record<string, string | number | undefined> = {
+      q: query,
       startIndex,
       maxResults: pageSize,
       printType: 'books',
+      orderBy: 'relevance',
       projection: 'lite',
-    });
+    };
+
+    if (lang) {
+      params.langRestrict = lang;
+    }
+
+    const url = this.buildUrl('', params);
 
     const response = await this.fetchWithTimeout(url);
 
@@ -156,17 +203,19 @@ export class GoogleBooksService {
   }
 
   /**
-   * Cari buku by author (untuk curated)
-   * Query pencarian biasa dengan nama penulis (tanpa inauthor:)
+   * Cari buku by author untuk curated (maks 5 per penulis, langRestrict=id)
+   * Filter: authors array harus mengandung nama penulis (case-insensitive)
    */
-  async searchByAuthor(authorName: string, maxResults = 2): Promise<Book[]> {
+  async searchByAuthor(authorName: string, maxResults = 5): Promise<Book[]> {
     console.log('CEK API KEY:', !!this.apiKey);
     console.log('SEARCH AUTHOR:', authorName);
 
     const url = this.buildUrl('', {
-      q: authorName,
+      q: `inauthor:"${this.escapeQuotes(authorName)}"`,
       maxResults,
       printType: 'books',
+      orderBy: 'relevance',
+      langRestrict: 'id',
       projection: 'lite',
     });
 
@@ -177,7 +226,7 @@ export class GoogleBooksService {
     if (!response.ok) {
       const errorBody = await this.readErrorBody(response);
       console.error('GOOGLE API ERROR:', response.status, errorBody);
-      
+
       if (response.status === 429) {
         throw new HttpException('Rate limit Google Books API', HttpStatus.TOO_MANY_REQUESTS);
       }
@@ -186,6 +235,13 @@ export class GoogleBooksService {
     }
 
     const data = await response.json();
-    return (data.items ?? []).map((vol: any) => this.normalizeVolume(vol));
+    const items = (data.items ?? []).map((vol: any) => this.normalizeVolume(vol));
+
+    // Filter: hanya buku yang authors-nya mengandung nama penulis (case-insensitive)
+    const filtered = items.filter((book: Book) =>
+      book.authors.some((a: string) => a.toLowerCase().includes(authorName.toLowerCase()))
+    );
+
+    return filtered;
   }
 }

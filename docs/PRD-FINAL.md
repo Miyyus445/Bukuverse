@@ -143,7 +143,7 @@ Alur search: frontend memanggil NestJS, NestJS cek cache. Kalau ada dan belum ke
 
 | Endpoint             | Parameter                                                     | Respons                                    |
 | -------------------- | ------------------------------------------------------------- | ------------------------------------------ |
-| `GET /books/search`  | `q` (wajib), `lang` (`id`/`en`, opsional), `page` (default 1) | `{ items: Book[], total, page, pageSize }` |
+| `GET /books/search`  | `q` (wajib), `lang` (`id`/`en`, opsional), `page` (default 1), `by` (`author`, opsional) | `{ items: Book[], total, page, pageSize }` |
 | `GET /books/:id`     | `id`                                                          | `Book` atau 404                            |
 | `GET /books/curated` | -                                                             | `{ items: Book[] }`                        |
 

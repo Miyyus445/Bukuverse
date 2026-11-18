@@ -148,7 +148,7 @@ Seed awal `CuratedAuthor`: Pramoedya Ananta Toer, Tere Liye, Andrea Hirata, Eka 
 
 | Endpoint             | Parameter                                                              | Respons sukses                             |
 | -------------------- | ---------------------------------------------------------------------- | ------------------------------------------ |
-| `GET /books/search`  | `q` (wajib, maks 100 karakter), `lang` (`id`/`en`), `page` (default 1) | `{ items: Book[], total, page, pageSize }` |
+| `GET /books/search`  | `q` (wajib, maks 100 karakter), `lang` (`id`/`en`), `page` (default 1), `by` (`author` opsional) | `{ items: Book[], total, page, pageSize }` |
 | `GET /books/:id`     | `id`                                                                   | `Book`                                     |
 | `GET /books/curated` | -                                                                      | `{ items: Book[] }`                        |
 

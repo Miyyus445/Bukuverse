@@ -23,22 +23,22 @@ export class BooksController {
   ) {}
 
   /**
-   * GET /books/search?q=&lang=&page=&pageSize=
-   * Cari buku dengan pagination dan filter bahasa.
+   * GET /books/search?q=&lang=&page=&pageSize=&by=
+   * Cari buku dengan pagination, filter bahasa, dan mode pencarian.
    * Cache TTL: 24 jam
    */
   @Get('search')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Cari buku', description: 'Pencarian buku dengan pagination dan filter bahasa opsional' })
+  @ApiOperation({ summary: 'Cari buku', description: 'Pencarian buku dengan pagination, filter bahasa opsional, dan mode by=author' })
   @ApiResponse({ status: 200, description: 'Daftar buku', type: Object })
   @ApiResponse({ status: 400, description: 'Query tidak valid' })
   @ApiResponse({ status: 429, description: 'Rate limit Google Books API' })
   @ApiResponse({ status: 502, description: 'Error dari Google Books API' })
   async search(@Query() dto: SearchBooksDto): Promise<SearchBooksResponse> {
-    const { q, lang, page = 1, pageSize = 12 } = dto;
+    const { q, lang, page = 1, pageSize = 12, by } = dto;
 
-    // Build cache key
-    const cacheKey = `search:${q}:${lang ?? 'all'}:${page}:${pageSize}`;
+    // Build cache key - include `by` parameter
+    const cacheKey = `search:${q}:${lang ?? 'all'}:${by ?? 'default'}:${page}:${pageSize}`;
 
     // Cek cache
     const cached = await this.cache.get<SearchBooksResponse>(cacheKey);
@@ -47,7 +47,7 @@ export class BooksController {
     }
 
     // Fetch dari Google Books
-    const { items, totalItems } = await this.googleBooks.searchBooks(q, page, pageSize, lang);
+    const { items, totalItems } = await this.googleBooks.searchBooks(q, page, pageSize, lang, by);
 
     const response: SearchBooksResponse = {
       items,
@@ -65,6 +65,11 @@ export class BooksController {
   /**
    * GET /books/curated
    * Daftar "Karya Indonesia Ternama" - ambil buku dari CuratedAuthor.
+   * - Maks 5 buku per penulis (query inauthor:"{nama}" + langRestrict=id)
+   * - Filter: authors array harus mengandung nama penulis
+   * - Buang judul duplikat
+   * - Susun bergantian antar penulis (interleave)
+   * - Potong total maksimal 12 buku
    * Cache TTL: 24 jam
    */
   @Get('curated')
@@ -87,18 +92,64 @@ export class BooksController {
     });
 
     // Fetch buku untuk semua penulis secara PARALEL (Promise.all)
+    // Maks 5 buku per penulis
     const allBooksNested = await Promise.all(
-      authors.map((author) => this.googleBooks.searchByAuthor(author.name, 2))
+      authors.map((author) => this.googleBooks.searchByAuthor(author.name, 5))
     );
+
+    // Log jumlah buku per penulis
+    authors.forEach((author, idx) => {
+      console.log(`Curated: ${author.name} -> ${allBooksNested[idx].length} buku`);
+    });
 
     // Ratakan array dan hapus duplikat berdasarkan ID buku
     const allBooks = allBooksNested.flat();
-    const uniqueBooks = Array.from(new Map(allBooks.map((b) => [b.id, b])).values());
+    const uniqueById = Array.from(new Map(allBooks.map((b) => [b.id, b])).values());
+
+    // Hapus duplikat berdasarkan judul (case-insensitive)
+    const uniqueByTitle = Array.from(
+      new Map(uniqueById.map((b) => [b.title.toLowerCase(), b])).values()
+    );
+
+    // Interleave: susun bergantian antar penulis
+    // Buat map penulis -> buku[]
+    const booksByAuthor = new Map<string, Book[]>();
+    for (const book of uniqueByTitle) {
+      // Cari penulis pertama yang cocok (dari authors array buku)
+      const matchedAuthor = authors.find((a) =>
+        book.authors.some((auth) => auth.toLowerCase().includes(a.name.toLowerCase()))
+      )?.name ?? 'unknown';
+
+      if (!booksByAuthor.has(matchedAuthor)) {
+        booksByAuthor.set(matchedAuthor, []);
+      }
+      booksByAuthor.get(matchedAuthor)!.push(book);
+    }
+
+    // Interleave: ambil 1 dari setiap penulis secara bergantian
+    const interleaved: Book[] = [];
+    const authorNames = Array.from(booksByAuthor.keys());
+    let maxLen = 0;
+    for (const name of authorNames) {
+      maxLen = Math.max(maxLen, booksByAuthor.get(name)!.length);
+    }
+
+    for (let i = 0; i < maxLen; i++) {
+      for (const name of authorNames) {
+        const arr = booksByAuthor.get(name)!;
+        if (arr[i]) {
+          interleaved.push(arr[i]);
+        }
+      }
+    }
+
+    // Potong total maksimal 12 buku
+    const result = interleaved.slice(0, 12);
 
     // Simpan ke cache (TTL 24 jam)
-    await this.cache.set(cacheKey, uniqueBooks, 86400);
+    await this.cache.set(cacheKey, result, 86400);
 
-    return uniqueBooks;
+    return result;
   }
 
   /**

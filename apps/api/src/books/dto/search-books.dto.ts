@@ -18,6 +18,12 @@ export class SearchBooksDto {
   @Transform(({ value }: { value: string }) => value?.toLowerCase())
   lang?: string;
 
+  @ApiPropertyOptional({ description: 'Mode pencarian: "author" untuk inauthor:, kosong untuk pencarian biasa', example: 'author' })
+  @IsOptional()
+  @IsString()
+  @IsIn(['author'], { message: 'Parameter by hanya boleh "author" atau tidak diisi' })
+  by?: string;
+
   @ApiPropertyOptional({ description: 'Nomor halaman', default: 1, minimum: 1 })
   @IsOptional()
   @Transform(({ value }: { value: string }) => parseInt(value, 10))
