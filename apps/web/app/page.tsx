@@ -8,7 +8,7 @@ import { BookCard } from "@/components/BookCard";
 import { SearchBar } from "@/components/SearchBar";
 import { Skeleton } from "@/components/Skeleton";
 import { StatusMessage } from "@/components/StatusMessage";
-import { Button } from "@/components/Button";
+import { useRouter } from "next/navigation";
 
 const POPULAR_AUTHORS = [
   { name: "Pramoedya", query: "Pramoedya" },
@@ -17,6 +17,7 @@ const POPULAR_AUTHORS = [
 ];
 
 function HomeContent() {
+  const router = useRouter();
   const [curatedBooks, setCuratedBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -27,8 +28,8 @@ function HomeContent() {
       setLoading(true);
       setError(null);
       const books = await getCuratedBooks();
-      // Batasi maksimal 8 buku
-      setCuratedBooks(books.slice(0, 8));
+      // Batasi maksimal 12 buku
+      setCuratedBooks(books.slice(0, 12));
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -44,12 +45,16 @@ function HomeContent() {
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      window.location.href = `/search?q=${encodeURIComponent(searchQuery.trim())}`;
+      router.push(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
     }
   };
 
   useEffect(() => {
-    fetchCurated();
+    const load = async () => {
+      await fetchCurated();
+    };
+
+    void load();
   }, []);
 
   return (
@@ -81,7 +86,7 @@ function HomeContent() {
             {POPULAR_AUTHORS.map(({ name, query }) => (
               <Link
                 key={query}
-                href={`/search?q=${encodeURIComponent(query)}`}
+                href={`/search?q=${encodeURIComponent(query)}&by=author`}
                 className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-3 py-1.5 text-sm font-medium text-text-secondary bg-surface border border-border rounded-full hover:bg-border hover:text-text transition-colors"
               >
                 {name}
@@ -106,7 +111,7 @@ function HomeContent() {
             </p>
           </header>
 
-          {loading && <Skeleton count={8} />}
+          {loading && <Skeleton count={12} />}
 
           {error && !loading && (
             <StatusMessage
@@ -133,7 +138,7 @@ function HomeContent() {
 
 export default function Home() {
   return (
-    <Suspense fallback={<Skeleton count={8} />}>
+    <Suspense fallback={<Skeleton count={12} />}>
       <HomeContent />
     </Suspense>
   );

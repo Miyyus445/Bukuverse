@@ -10,6 +10,8 @@ interface FilterBahasaProps {
   currentLang: LanguageCode;
   /** Query pencarian saat ini (untuk dibawa ke URL baru) */
   searchQuery: string;
+  /** Parameter by untuk pencarian by=author */
+  by?: string;
 }
 
 const LANGUAGES: { code: LanguageCode; label: string }[] = [
@@ -18,7 +20,7 @@ const LANGUAGES: { code: LanguageCode; label: string }[] = [
   { code: "en", label: "English" },
 ];
 
-export function FilterBahasa({ currentLang, searchQuery }: FilterBahasaProps) {
+export function FilterBahasa({ currentLang, searchQuery, by }: FilterBahasaProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -27,6 +29,7 @@ export function FilterBahasa({ currentLang, searchQuery }: FilterBahasaProps) {
     const params = new URLSearchParams();
     if (searchQuery.trim()) params.set("q", searchQuery.trim());
     if (lang) params.set("lang", lang);
+    if (by) params.set("by", by);
     params.set("page", "1");
     router.push(`/search?${params.toString()}`);
   };

@@ -18,6 +18,7 @@ function SearchPageContent() {
   // Ambil nilai langsung dari URL (source of truth)
   const q = searchParams.get("q") || "";
   const lang = (searchParams.get("lang") || "") as "" | "id" | "en";
+  const by = (searchParams.get("by") || "") as "" | "author";
   const page = parseInt(searchParams.get("page") || "1", 10);
 
   // State untuk input teks (search box)
@@ -40,7 +41,7 @@ function SearchPageContent() {
         setLoading(true);
         setError(null);
         setErrorType(null);
-        const data = await searchBooks(q, page, 12, lang || undefined);
+        const data = await searchBooks(q, page, 12, lang || undefined, by || undefined);
         setResults(data);
       } catch (err) {
         console.error(err);
@@ -65,6 +66,7 @@ function SearchPageContent() {
     const params = new URLSearchParams();
     if (searchQuery.trim()) params.set("q", searchQuery.trim());
     if (lang) params.set("lang", lang);
+    // Hapus parameter `by` saat user mengetik pencarian baru
     params.set("page", "1");
     router.push(`/search?${params.toString()}`);
   };
@@ -88,6 +90,7 @@ function SearchPageContent() {
           <FilterBahasa
             currentLang={lang}
             searchQuery={searchQuery}
+            by={by}
           />
 
           {/* Results Title & Count */}
@@ -140,6 +143,7 @@ function SearchPageContent() {
                     const params = new URLSearchParams();
                     if (searchQuery.trim()) params.set("q", searchQuery.trim());
                     if (lang) params.set("lang", lang);
+                    if (by) params.set("by", by);
                     params.set("page", String(newPage));
                     router.push(`/search?${params.toString()}`);
                   }}

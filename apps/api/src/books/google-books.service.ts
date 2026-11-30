@@ -203,45 +203,68 @@ export class GoogleBooksService {
   }
 
   /**
-   * Cari buku by author untuk curated (maks 5 per penulis, langRestrict=id)
-   * Filter: authors array harus mengandung nama penulis (case-insensitive)
+   * Cari buku by author untuk curated dengan fallback robust (inauthor -> q biasa)
+   * - Hapus projection=lite untuk response lengkap
+   * - Percobaan 1: inauthor:"{authorName}"
+   * - Percobaan 2 (fallback): q={authorName}
+   * - Log lengkap: response.ok, status, totalItems, error body
    */
-  async searchByAuthor(authorName: string, maxResults = 5): Promise<Book[]> {
+  async searchByAuthor(authorName: string, maxResults = 20): Promise<Book[]> {
     console.log('CEK API KEY:', !!this.apiKey);
     console.log('SEARCH AUTHOR:', authorName);
 
-    const url = this.buildUrl('', {
-      q: `inauthor:"${this.escapeQuotes(authorName)}"`,
-      maxResults,
-      printType: 'books',
-      orderBy: 'relevance',
-      langRestrict: 'id',
-      projection: 'lite',
-    });
+    // Helper function untuk melakukan request dan return items
+    const doSearch = async (query: string): Promise<{ items: Book[]; totalItems: number; ok: boolean; error?: string }> => {
+      const url = this.buildUrl('', {
+        q: query,
+        maxResults,
+        printType: 'books',
+        orderBy: 'relevance',
+        // HAPUS projection=lite untuk response lengkap
+      });
 
-    console.log('REQUEST URL:', url.replace(this.apiKey ?? '', '[HIDDEN]'));
+      console.log('REQUEST URL:', url.replace(this.apiKey ?? '', '[HIDDEN]'));
 
-    const response = await this.fetchWithTimeout(url);
+      const response = await this.fetchWithTimeout(url);
 
-    if (!response.ok) {
-      const errorBody = await this.readErrorBody(response);
-      console.error('GOOGLE API ERROR:', response.status, errorBody);
-
-      if (response.status === 429) {
-        throw new HttpException('Rate limit Google Books API', HttpStatus.TOO_MANY_REQUESTS);
+      if (!response.ok) {
+        const errorBody = await this.readErrorBody(response);
+        console.error(`GOOGLE API ERROR (q="${query}"):`, response.status, errorBody);
+        return { items: [], totalItems: 0, ok: false, error: `HTTP ${response.status}: ${errorBody}` };
       }
-      // Jangan throw error untuk curated, kembalikan array kosong
-      return [];
+
+      const data = await response.json();
+      const totalItems = data.totalItems ?? 0;
+      const items = (data.items ?? []).map((vol: any) => this.normalizeVolume(vol));
+
+      console.log(`GOOGLE API RESPONSE (q="${query}"): ok=${response.ok}, status=${response.status}, totalItems=${totalItems}, items=${items.length}`);
+
+      return { items, totalItems, ok: true };
+    };
+
+    // PERCOBAAN 1: inauthor:"{authorName}"
+    const escapedAuthor = this.escapeQuotes(authorName);
+    const inauthorQuery = `inauthor:"${escapedAuthor}"`;
+    console.log(`SEARCH ATTEMPT 1: inauthor query`);
+    const result1 = await doSearch(inauthorQuery);
+
+    if (result1.ok && result1.items.length > 0) {
+      console.log(`SEARCH ATTEMPT 1 SUCCESS: ${result1.items.length} items`);
+      return result1.items;
     }
 
-    const data = await response.json();
-    const items = (data.items ?? []).map((vol: any) => this.normalizeVolume(vol));
+    console.log(`SEARCH ATTEMPT 1 FAILED/EMPTY: ok=${result1.ok}, items=${result1.items.length}. Falling back to attempt 2...`);
 
-    // Filter: hanya buku yang authors-nya mengandung nama penulis (case-insensitive)
-    const filtered = items.filter((book: Book) =>
-      book.authors.some((a: string) => a.toLowerCase().includes(authorName.toLowerCase()))
-    );
+    // PERCOBAAN 2: q={authorName} (fallback biasa)
+    console.log(`SEARCH ATTEMPT 2: fallback q="${authorName}"`);
+    const result2 = await doSearch(authorName);
 
-    return filtered;
+    if (result2.ok && result2.items.length > 0) {
+      console.log(`SEARCH ATTEMPT 2 SUCCESS: ${result2.items.length} items`);
+      return result2.items;
+    }
+
+    console.log(`SEARCH ATTEMPT 2 FAILED/EMPTY: ok=${result2.ok}, items=${result2.items.length}. Returning empty array.`);
+    return [];
   }
 }

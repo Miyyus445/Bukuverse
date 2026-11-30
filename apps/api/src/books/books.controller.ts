@@ -65,9 +65,10 @@ export class BooksController {
   /**
    * GET /books/curated
    * Daftar "Karya Indonesia Ternama" - ambil buku dari CuratedAuthor.
-   * - Maks 5 buku per penulis (query inauthor:"{nama}" + langRestrict=id)
-   * - Filter: authors array harus mengandung nama penulis
-   * - Buang judul duplikat
+   * - Maks 20 buku per penulis (query inauthor:"{nama}")
+   * - Filter best-effort: biarkan lolos jika authors kosong, atau minimal 1 keyword nama penulis (panjang > 2) ada di authors
+   * - Fallback PER PENULIS: jika filter menghapus semua buku penulis tersebut, gunakan data mentah penulis tersebut
+   * - Deduplikasi title per penulis sebelum interleave
    * - Susun bergantian antar penulis (interleave)
    * - Potong total maksimal 12 buku
    * Cache TTL: 24 jam
@@ -91,39 +92,116 @@ export class BooksController {
       orderBy: { order: 'asc' },
     });
 
-    // Fetch buku untuk semua penulis secara PARALEL (Promise.all)
-    // Maks 5 buku per penulis
-    const allBooksNested = await Promise.all(
-      authors.map((author) => this.googleBooks.searchByAuthor(author.name, 5))
+    // Fetch buku untuk semua penulis secara PARALEL (Promise.allSettled)
+    // Maks 20 buku per penulis. Promise.allSettled biar 1 penulis gagal tidak ngaruh ke yang lain.
+    const results = await Promise.allSettled(
+      authors.map((author) => this.googleBooks.searchByAuthor(author.name, 20))
     );
 
-    // Log jumlah buku per penulis
-    authors.forEach((author, idx) => {
-      console.log(`Curated: ${author.name} -> ${allBooksNested[idx].length} buku`);
+    // Log error untuk rejected promises
+    results.forEach((result, idx) => {
+      if (result.status === 'rejected') {
+        console.error(`Curated: Gagal fetch penulis ${authors[idx]?.name ?? 'unknown'}:`, result.reason);
+      }
     });
 
-    // Ratakan array dan hapus duplikat berdasarkan ID buku
-    const allBooks = allBooksNested.flat();
-    const uniqueById = Array.from(new Map(allBooks.map((b) => [b.id, b])).values());
+    // Filter fulfilled results dan flat
+    const allBooksNested = results
+      .filter((r): r is PromiseFulfilledResult<Book[]> => r.status === 'fulfilled')
+      .map((r) => r.value);
 
-    // Hapus duplikat berdasarkan judul (case-insensitive)
-    const uniqueByTitle = Array.from(
-      new Map(uniqueById.map((b) => [b.title.toLowerCase(), b])).values()
+    // Log jumlah buku per penulis SEBELUM difilter
+    allBooksNested.forEach((books, idx) => {
+      console.log(`Curated: ${authors[idx]?.name ?? 'unknown'} -> ${books.length} buku (raw)`);
+    });
+
+    // Best-effort author filter PER PENULIS
+    // Track per-author filtered books
+    const filteredByAuthorPerAuthor = new Map();
+
+    for (const curAuthor of authors) {
+      const booksForAuthor = allBooksNested[authors.indexOf(curAuthor)] ?? [];
+      
+      const filtered = booksForAuthor.filter((book) => {
+        // Google Books kadang tidak mengembalikan authors
+        // Jangan dibuang agar section kurasi tetap terisi.
+        if (!book.authors || book.authors.length === 0) {
+          return true;
+        }
+
+        const authorsText = book.authors.join(' ').toLowerCase();
+
+        // Cek apakah minimal 1 keyword dari nama penulis kurasi (panjang > 2) ditemukan di authorsText
+        const keywords = curAuthor.name
+          .toLowerCase()
+          .split(/\s+/)
+          .filter((w) => w.length > 2);
+
+        return keywords.some((keyword) => authorsText.includes(keyword));
+      });
+
+      filteredByAuthorPerAuthor.set(curAuthor.name, filtered);
+    }
+
+    // Log debug per author SEBELUM fallback
+    for (const curAuthor of authors) {
+      const rawBooks = allBooksNested[authors.indexOf(curAuthor)] ?? [];
+      const filteredBooks = filteredByAuthorPerAuthor.get(curAuthor.name) ?? [];
+      console.log(
+        `${curAuthor.name} raw: ${rawBooks.length} filtered: ${filteredBooks.length}`
+      );
+    }
+
+    // PER-AUTHOR FALLBACK: Bangun candidate books per author
+    // - Jika filtered > 0: gunakan filtered
+    // - Jika filtered == 0: fallback ke raw books penulis tersebut
+    // Lalu dedup by ID di level per-author
+    const candidateBooksByAuthor = new Map();
+
+    for (const curAuthor of authors) {
+      const filteredBooks = filteredByAuthorPerAuthor.get(curAuthor.name) ?? [];
+      const rawBooks = allBooksNested[authors.indexOf(curAuthor)] ?? [];
+
+      // Fallback per author: jika filtered kosong, gunakan raw books
+      const candidateBooks = filteredBooks.length > 0 ? filteredBooks : rawBooks;
+
+      // Dedup by ID di level per-author
+      const uniqueById = Array.from(
+        new Map(candidateBooks.map((b: Book) => [b.id, b])).values()
+      );
+
+      candidateBooksByAuthor.set(curAuthor.name, uniqueById);
+
+      console.log(
+        `${curAuthor.name} raw: ${rawBooks.length} filtered: ${filteredBooks.length} used: ${uniqueById.length}`
+      );
+    }
+
+    // Gabungkan semua candidate books untuk dedup global by ID (opsional, untuk safety)
+    const allCandidateBooks = Array.from(candidateBooksByAuthor.values()).flat();
+    const allUniqueById = Array.from(
+      new Map(allCandidateBooks.map((b: Book) => [b.id, b])).values()
     );
 
-    // Interleave: susun bergantian antar penulis
-    // Buat map penulis -> buku[]
-    const booksByAuthor = new Map<string, Book[]>();
-    for (const book of uniqueByTitle) {
-      // Cari penulis pertama yang cocok (dari authors array buku)
-      const matchedAuthor = authors.find((a) =>
-        book.authors.some((auth) => auth.toLowerCase().includes(a.name.toLowerCase()))
-      )?.name ?? 'unknown';
+    console.log(`Curated: ${allUniqueById.length} buku total setelah per-author fallback & dedup ID`);
 
-      if (!booksByAuthor.has(matchedAuthor)) {
-        booksByAuthor.set(matchedAuthor, []);
-      }
-      booksByAuthor.get(matchedAuthor)!.push(book);
+    // Group by author & dedup title PER PENULIS
+    // candidateBooksByAuthor sudah merupakan source of truth: Author Kurasi -> Daftar Buku
+    // (termasuk buku hasil fallback yang metadata authors-nya belum tentu cocok).
+    // Jangan tentukan grup dari book.authors; gunakan author kurasi yang sedang diproses.
+    const booksByAuthor = new Map<string, Book[]>(candidateBooksByAuthor);
+
+    // Dedup judul (case-insensitive + trimmed) PER PENULIS
+    for (const [authorName, books] of booksByAuthor.entries()) {
+      const uniqueBooks = Array.from(
+        new Map(books.map((b) => [b.title.toLowerCase().trim(), b])).values()
+      );
+      booksByAuthor.set(authorName, uniqueBooks);
+    }
+
+    // Log jumlah buku per penulis SESUDAH dedup
+    for (const [authorName, books] of booksByAuthor.entries()) {
+      console.log(`Curated: ${authorName} -> ${books.length} buku (dedup)`);
     }
 
     // Interleave: ambil 1 dari setiap penulis secara bergantian

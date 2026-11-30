@@ -81,13 +81,14 @@ async function fetchWithTimeout(
 }
 
 /**
- * Search books dengan pagination dan filter bahasa
+ * Search books dengan pagination, filter bahasa, dan mode by
  */
 export async function searchBooks(
   q: string,
   page = 1,
   pageSize = 12,
-  lang?: string
+  lang?: string,
+  by?: string
 ): Promise<SearchBooksResponse> {
   const params = new URLSearchParams({
     q,
@@ -96,6 +97,9 @@ export async function searchBooks(
   });
   if (lang) {
     params.set("lang", lang);
+  }
+  if (by) {
+    params.set("by", by);
   }
 
   const url = `${API_BASE_URL}/books/search?${params.toString()}`;
