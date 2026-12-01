@@ -9,7 +9,8 @@ interface SkeletonProps {
 export function Skeleton({ count = 6, variant = "card", className = "" }: SkeletonProps) {
   if (variant === "page") {
     return (
-      <div className={`animate-pulse space-y-6 ${className}`} aria-busy="true" aria-label="Memuat detail buku">
+      <div className={`animate-pulse space-y-6 ${className}`} role="status" aria-live="polite" aria-busy="true" aria-label="Memuat detail buku">
+        <span className="sr-only">Memuat</span>
         {/* Cover skeleton */}
         <div className="aspect-[2/3] w-full max-w-xs mx-auto bg-border rounded-lg" />
         {/* Title skeleton */}
@@ -39,9 +40,12 @@ export function Skeleton({ count = 6, variant = "card", className = "" }: Skelet
   return (
     <div
       className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 ${className}`}
+      role="status"
+      aria-live="polite"
       aria-busy="true"
       aria-label="Memuat daftar buku"
     >
+      <span className="sr-only">Memuat</span>
       {Array.from({ length: count }, (_, i) => (
         <div
           key={i}

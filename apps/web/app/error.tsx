@@ -31,14 +31,14 @@ export default function GlobalError({
   if (!isOnline) {
     return (
       <main className="flex-1 min-h-screen bg-bg flex items-center justify-center">
-        <StatusMessage type="offline" onRetry={() => window.location.reload()} />
+        <StatusMessage type="offline" headingLevel="h1" onRetry={() => window.location.reload()} />
       </main>
     );
   }
 
   return (
     <main className="flex-1 min-h-screen bg-bg flex items-center justify-center">
-      <StatusMessage type="global-error" onRetry={reset} />
+      <StatusMessage type="global-error" headingLevel="h1" onRetry={reset} />
     </main>
   );
 }

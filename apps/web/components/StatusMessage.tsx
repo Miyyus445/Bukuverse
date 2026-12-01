@@ -18,6 +18,8 @@ interface StatusMessageProps {
   query?: string;
   /** Callback untuk tombol "Coba lagi" */
   onRetry?: () => void;
+  /** h1 saat status menggantikan judul halaman, h2 saat judul halaman tetap tampil */
+  headingLevel?: "h1" | "h2";
 }
 
 const icons = {
@@ -109,11 +111,12 @@ const messages: Record<
   },
 };
 
-export function StatusMessage({ type, query = "", onRetry }: StatusMessageProps) {
+export function StatusMessage({ type, query = "", onRetry, headingLevel = "h2" }: StatusMessageProps) {
   const msg = messages[type];
   const icon = icons[type];
   const title = msg.title.replace("{query}", query);
   const description = msg.description.replace("{query}", query);
+  const headingClass = "font-serif text-2xl font-bold text-text mb-2";
 
   return (
     <div
@@ -122,7 +125,11 @@ export function StatusMessage({ type, query = "", onRetry }: StatusMessageProps)
       aria-live="polite"
     >
       <div className="mb-4" aria-hidden="true">{icon}</div>
-      <h2 className="font-serif text-2xl font-bold text-text mb-2">{title}</h2>
+      {headingLevel === "h1" ? (
+        <h1 className={headingClass}>{title}</h1>
+      ) : (
+        <h2 className={headingClass}>{title}</h2>
+      )}
       <p className="text-text-secondary mb-6 max-w-md">{description}</p>
       <div className="flex flex-col sm:flex-row items-center gap-3 w-full max-w-xs">
         {msg.primaryAction && (

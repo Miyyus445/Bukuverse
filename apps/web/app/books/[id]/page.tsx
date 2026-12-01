@@ -38,6 +38,8 @@ function BookDetailPageContent() {
   const [error, setError] = useState<string | null>(null);
   const [showFullDescription, setShowFullDescription] = useState(false);
   const [hasSearchHistory, setHasSearchHistory] = useState(false);
+  // Naikkan nilai ini untuk mengulang fetch saat tombol "Coba lagi" ditekan
+  const [retryKey, setRetryKey] = useState(0);
 
   // Cek sessionStorage untuk riwayat pencarian (PALING ATAS - sebelum early return)
   useEffect(() => {
@@ -80,13 +82,14 @@ function BookDetailPageContent() {
     if (id) {
       fetchBook();
     }
-  }, [id]);
+  }, [id, retryKey]);
 
   if (loading) {
     return (
       <main className="flex-1 min-h-screen bg-bg flex items-center justify-center">
         <div className="max-w-3xl mx-auto px-4 text-center">
-          <div className="animate-pulse space-y-4">
+          <div className="animate-pulse space-y-4" role="status" aria-live="polite">
+            <span className="sr-only">Memuat</span>
             <div className="aspect-[2/3] max-w-xs mx-auto bg-border rounded-lg" />
             <div className="h-6 bg-border rounded w-1/2 mx-auto" />
             <div className="h-4 bg-border rounded w-3/4 mx-auto" />
@@ -101,7 +104,7 @@ function BookDetailPageContent() {
   if (error === "not-found") {
     return (
       <main className="flex-1 min-h-screen bg-bg flex items-center justify-center">
-        <StatusMessage type="not-found" />
+        <StatusMessage type="not-found" headingLevel="h1" />
       </main>
     );
   }
@@ -109,7 +112,11 @@ function BookDetailPageContent() {
   if (error === "error") {
     return (
       <main className="flex-1 min-h-screen bg-bg flex items-center justify-center">
-        <StatusMessage type="global-error" onRetry={() => window.location.reload()} />
+        <StatusMessage
+          type="global-error"
+          headingLevel="h1"
+          onRetry={() => setRetryKey((key) => key + 1)}
+        />
       </main>
     );
   }
@@ -282,7 +289,8 @@ function BookDetailSkeleton() {
   return (
     <main className="flex-1 min-h-screen bg-bg flex items-center justify-center">
       <div className="max-w-3xl mx-auto px-4 text-center">
-        <div className="animate-pulse space-y-4">
+        <div className="animate-pulse space-y-4" role="status" aria-live="polite">
+          <span className="sr-only">Memuat</span>
           <div className="aspect-[2/3] max-w-xs mx-auto bg-border rounded-lg" />
           <div className="h-6 bg-border rounded w-1/2 mx-auto" />
           <div className="h-4 bg-border rounded w-3/4 mx-auto" />
