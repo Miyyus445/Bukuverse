@@ -138,6 +138,16 @@ export class GoogleBooksService {
   /**
    * Cari buku dengan query, pagination, filter bahasa, dan mode by
    */
+  /** Filter penulis: minimal 1 keyword nama (panjang > 2) harus ada di authors */
+  private matchesAuthor(book: Book, authorName: string): boolean {
+    const authorsText = (book.authors ?? []).join(' ').toLowerCase();
+    return authorName
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((word) => word.length > 2)
+      .every((keyword) => authorsText.includes(keyword));
+  }
+
   async searchBooks(
     q: string,
     page = 1,
@@ -146,39 +156,60 @@ export class GoogleBooksService {
     by?: string,
   ): Promise<{ items: Book[]; totalItems: number }> {
     const startIndex = (page - 1) * pageSize;
+    const normalized = this.normalizeQuery(q);
     const query = this.buildQuery(q, by);
 
-    const params: Record<string, string | number | undefined> = {
-      q: query,
-      startIndex,
-      maxResults: pageSize,
-      printType: 'books',
-      orderBy: 'relevance',
-      projection: 'lite',
+    const fetchPage = async (queryText: string) => {
+      const params: Record<string, string | number | undefined> = {
+        q: queryText,
+        startIndex,
+        maxResults: pageSize,
+        printType: 'books',
+        orderBy: 'relevance',
+        // lite membuang volumeInfo.language, jadi pakai full saat filter bahasa aktif
+        projection: lang ? undefined : 'lite',
+      };
+      if (lang) {
+        params.langRestrict = lang;
+      }
+
+      const url = this.buildUrl('', params);
+      const response = await this.fetchWithTimeout(url);
+
+      if (!response.ok) {
+        if (response.status === 429) {
+          throw new HttpException('Rate limit Google Books API', HttpStatus.TOO_MANY_REQUESTS);
+        }
+        throw new HttpException('Error dari Google Books API', HttpStatus.BAD_GATEWAY);
+      }
+
+      const data = await response.json();
+      let items: Book[] = (data.items ?? []).map((vol: any) => this.normalizeVolume(vol));
+      if (lang) {
+        items = items.filter((book: Book) => book.language === lang);
+      }
+      return { items, totalItems: data.totalItems ?? 0 };
     };
+
+    const result = await fetchPage(query);
+
+    if (by === 'author') {
+      let items = result.items.filter((book) => this.matchesAuthor(book, q));
+      if (items.length === 0 && query !== normalized) {
+        // Fallback seperti curated: inauthor gagal -> query umum + kata terakhir
+        const words = normalized.split(/\s+/);
+        const lastWord = words[words.length - 1];
+        const fallback = await fetchPage(`"${normalized}" inauthor:${lastWord}`);
+        items = fallback.items.filter((book) => this.matchesAuthor(book, q));
+      }
+      return { items, totalItems: items.length };
+    }
 
     if (lang) {
-      params.langRestrict = lang;
+      return { items: result.items, totalItems: result.items.length };
     }
 
-    const url = this.buildUrl('', params);
-
-    const response = await this.fetchWithTimeout(url);
-
-    if (!response.ok) {
-      if (response.status === 429) {
-        throw new HttpException('Rate limit Google Books API', HttpStatus.TOO_MANY_REQUESTS);
-      }
-      throw new HttpException('Error dari Google Books API', HttpStatus.BAD_GATEWAY);
-    }
-
-    const data = await response.json();
-    const items = (data.items ?? []).map((vol: any) => this.normalizeVolume(vol));
-
-    return {
-      items,
-      totalItems: data.totalItems ?? 0,
-    };
+    return result;
   }
 
   /**

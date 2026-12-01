@@ -12,6 +12,23 @@ import { StatusMessage } from "@/components/StatusMessage";
 
 const SEARCH_HISTORY_KEY = "bukuverse-last-search-url";
 
+/** Deskripsi Google Books sering berisi HTML; tampilkan sebagai teks polos. */
+function descriptionToText(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|li|h[1-6])>/gi, "\n\n")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&")
+    .trim();
+}
+
 function BookDetailPageContent() {
   const params = useParams();
   const id = params.id as string;
@@ -106,7 +123,7 @@ function BookDetailPageContent() {
   const publisher = book.publisher || "Tidak tersedia";
   const year = book.publishedYear ? String(book.publishedYear) : "Tidak tersedia";
   const language = book.language || "Tidak tersedia";
-  const description = book.description || "Tidak tersedia";
+  const description = book.description ? descriptionToText(book.description) : "Tidak tersedia";
   const previewLink = book.previewLink;
 
   const getSearchUrl = () => {

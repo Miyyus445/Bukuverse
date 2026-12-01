@@ -23,6 +23,13 @@ function SearchPageContent() {
 
   // State untuk input teks (search box)
   const [searchQuery, setSearchQuery] = useState(q);
+  // Sinkronkan input dengan URL (q) saat navigasi mengubah query,
+  // tanpa menghapus apa yang sedang diketik user
+  const [prevQ, setPrevQ] = useState(q);
+  if (q !== prevQ) {
+    setPrevQ(q);
+    setSearchQuery(q);
+  }
   const [results, setResults] = useState<SearchBooksResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -59,14 +66,14 @@ function SearchPageContent() {
     }
 
     fetchBooks();
-  }, [q, lang, page]);
+  }, [q, lang, page, by]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const params = new URLSearchParams();
     if (searchQuery.trim()) params.set("q", searchQuery.trim());
     if (lang) params.set("lang", lang);
-    // Hapus parameter `by` saat user mengetik pencarian baru
+    if (by) params.set("by", by);
     params.set("page", "1");
     router.push(`/search?${params.toString()}`);
   };
@@ -96,7 +103,7 @@ function SearchPageContent() {
           {/* Results Title & Count */}
           <div className="mt-6">
             <h1 className="font-serif text-2xl font-bold text-text">
-              {q ? `Hasil untuk "${q}"` : "Pencarian Buku"}
+              {q || "Pencarian Buku"}
             </h1>
             {q && results && results.totalItems > 0 && (
               <p className="mt-2 text-sm text-text-secondary">

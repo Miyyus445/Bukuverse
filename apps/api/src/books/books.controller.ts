@@ -37,8 +37,17 @@ export class BooksController {
   async search(@Query() dto: SearchBooksDto): Promise<SearchBooksResponse> {
     const { q, lang, page = 1, pageSize = 12, by } = dto;
 
-    // Build cache key - include `by` parameter
-    const cacheKey = `search:${q}:${lang ?? 'all'}:${by ?? 'default'}:${page}:${pageSize}`;
+    // Nama penulis kurasi yang diketik langsung tetap diperlakukan sebagai author search
+    let effectiveBy = by;
+    if (!by && q?.trim()) {
+      const curated = await this.prisma.curatedAuthor.findMany({ select: { name: true } });
+      if (curated.some((author) => author.name.toLowerCase() === q.trim().toLowerCase())) {
+        effectiveBy = 'author';
+      }
+    }
+
+    // Build cache key - include effective `by` parameter
+    const cacheKey = `search-v4:${q}:${lang ?? 'all'}:${effectiveBy ?? 'default'}:${page}:${pageSize}`;
 
     // Cek cache
     const cached = await this.cache.get<SearchBooksResponse>(cacheKey);
@@ -47,7 +56,7 @@ export class BooksController {
     }
 
     // Fetch dari Google Books
-    const { items, totalItems } = await this.googleBooks.searchBooks(q, page, pageSize, lang, by);
+    const { items, totalItems } = await this.googleBooks.searchBooks(q, page, pageSize, lang, effectiveBy);
 
     const response: SearchBooksResponse = {
       items,
